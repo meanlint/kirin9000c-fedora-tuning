@@ -1,5 +1,5 @@
 Name:           kirin9000c-fedora-tuning
-Version:        1.0.0
+Version:        1.0.1
 Release:        1%{?dist}
 Summary:        Fedora performance, TuneD CPUFreq, ZRAM and dracut tuning for Huawei Kirin 9000C
 License:        MIT
@@ -16,8 +16,8 @@ running on Huawei Kirin 9000C desktop machines with the vendor 5.10 kernel:
 - Custom TuneD profile (kirin9000c-performance) restoring full-clock
   performance CPUFreq governor (1.53 / 2.15 / 2.49 GHz) across all 3 CPU
   clusters to eliminate Fedora's default schedutil (418 MHz) desktop stutter.
-- Hardware-tuned ZRAM (min(ram, 8192), zstd, priority 100) and VM sysctl
-  parameters for 8 GB RAM + UFS fallback swap systems (compensating for
+- Dynamic ZRAM (zram-size = ram, zstd, priority 100) and VM sysctl
+  parameters for hybrid ZRAM + flash fallback swap systems (compensating for
   missing CONFIG_ZSWAP in the vendor 5.10 kernel).
 - Dracut gzip compression rule preventing unbootable zstd initramfs images
   on vendor 5.10 kernels without CONFIG_RD_ZSTD.
@@ -85,5 +85,9 @@ fi
 %config(noreplace) /etc/dracut.conf.d/10-kylin-kernel.conf
 
 %changelog
+* Wed Dec 09 2026 kirin9000c-fedora-tuning contributors - 1.0.1-1
+- Change zram-size from fixed cap min(ram, 8192) to dynamic zram-size = ram so ZRAM scales naturally across 8 GB / 16 GB / 32 GB+ systems.
+- Make noarch RPM installation the recommended installation method in README.
+
 * Wed Dec 09 2026 kirin9000c-fedora-tuning contributors - 1.0.0-1
 - Initial release: kirin9000c-performance TuneD profile, ZRAM zstd + VM sysctl tuning, dracut gzip config, and kirin9000c-tuning-verify CLI.
