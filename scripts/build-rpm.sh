@@ -19,9 +19,11 @@ cp -a "$REPO_DIR"/{LICENSE,README.md,config,scripts} "$STAGE/"
 tar -C "$WORK" -czf "$WORK/SOURCES/kirin9000c-fedora-tuning-$VERSION.tar.gz" "kirin9000c-fedora-tuning-$VERSION"
 cp "$REPO_DIR/packaging/kirin9000c-fedora-tuning.spec" "$WORK/SPECS/"
 
-rpmbuild --define "_topdir $WORK" -bb "$WORK/SPECS/kirin9000c-fedora-tuning.spec"
+DIST_DEFINE="${RPM_DIST:-%{nil}}"
+rpmbuild --define "_topdir $WORK" --define "dist $DIST_DEFINE" -bb "$WORK/SPECS/kirin9000c-fedora-tuning.spec"
 
 mkdir -p "$REPO_DIR/dist"
+rm -f "$REPO_DIR"/dist/kirin9000c-fedora-tuning-*.rpm
 cp -a "$WORK"/RPMS/noarch/kirin9000c-fedora-tuning-*.rpm "$REPO_DIR/dist/"
 echo ""
 echo "RPM 构建完成："

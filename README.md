@@ -37,9 +37,24 @@
 
 ## 快速安装
 
-### 方式一：打包并安装 `noarch` RPM（推荐）
+### 方式一：直接安装 Release 预打包 `noarch` RPM（推荐）
 
-使用 RPM 管理可自动拉齐 `tuned`、`zram-generator`、`zram-generator-defaults` 依赖，并支持 `rpm -V` 校验与 `dnf remove` 一键无残留回滚：
+本包为纯配置与校验脚本的通用 `noarch` RPM（无任何二进制编译或本机探测逻辑，适用于 Fedora 41+），可直接从 [GitHub Releases](https://github.com/meanlint/kirin9000c-fedora-tuning/releases/latest) 一键安装，自动拉齐 `tuned`、`zram-generator`、`zram-generator-defaults` 依赖，并支持 `rpm -V` 校验与 `dnf remove` 无残留回滚：
+
+```bash
+sudo dnf install --nogpgcheck \
+  https://github.com/meanlint/kirin9000c-fedora-tuning/releases/download/v1.0.1/kirin9000c-fedora-tuning-1.0.1-1.noarch.rpm
+```
+
+也可先到 [Releases 页面](https://github.com/meanlint/kirin9000c-fedora-tuning/releases/latest) 手动下载 `.noarch.rpm`（附带 `SHA256SUMS` 校验文件），再本地安装：
+
+```bash
+sudo dnf install --nogpgcheck ./kirin9000c-fedora-tuning-*.noarch.rpm
+```
+
+### 方式二：从源码本地构建 RPM
+
+如需自行审查或定制参数后打包：
 
 ```bash
 git clone https://github.com/meanlint/kirin9000c-fedora-tuning.git
@@ -49,7 +64,7 @@ sudo dnf install rpm-build
 sudo dnf install --nogpgcheck ./dist/kirin9000c-fedora-tuning-*.noarch.rpm
 ```
 
-### 方式二：脚本安装（支持跨分区安装或按需跳过模块）
+### 方式三：脚本安装（支持跨分区安装或按需跳过模块）
 
 ```bash
 sudo dnf install tuned tuned-ppd zram-generator zram-generator-defaults
