@@ -2,7 +2,9 @@
 
 适用于 **华为麒麟 9000C（12 核 `aarch64` + 原厂 `5.10.97-33-9000c` 内核）** 上运行 **Fedora Linux** 的开源性能与系统调优配置包（MIT License，零闭源二进制）。
 
-> **配套图形加速项目**：若需要 Maleoon 910 GPU 原生 Wayland / GLVND / Mesa GBM / Flatpak 硬件加速，请同时配合使用 [maleoon910-wayland-compat](https://github.com/meanlint/maleoon910-wayland-compat)。
+> **麒麟 9000C 开源 Linux 配套生态**：
+> - GPU 原生 Wayland / GLVND / Mesa GBM / Flatpak 硬件加速：[maleoon910-wayland-compat](https://github.com/meanlint/maleoon910-wayland-compat)
+> - 全发行版声卡音频路由修复（PipeWire / PulseAudio，修复视频首帧卡死与耳机/HDMI/DP 热插拔）：[kirin9000c-linux-audio](https://github.com/meanlint/kirin9000c-linux-audio)
 
 ---
 
