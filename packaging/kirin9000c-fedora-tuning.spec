@@ -1,5 +1,5 @@
 Name:           kirin9000c-fedora-tuning
-Version:        1.0.2
+Version:        1.0.3
 Release:        1%{?dist}
 Summary:        Fedora performance, TuneD CPUFreq, ZRAM and dracut tuning for Huawei Kirin 9000C
 License:        MIT
@@ -54,10 +54,11 @@ fi
 cp -f /usr/share/%{name}/ppd.conf /etc/tuned/ppd.conf
 if command -v tuned-adm >/dev/null 2>&1 && [ -r /proc/sys/kernel/random/boot_id ]; then
     tuned-adm profile kirin9000c-balanced >/dev/null 2>&1 || true
+    printf 'balanced\n' > /etc/tuned/ppd_base_profile
     systemctl try-restart tuned-ppd.service >/dev/null 2>&1 || true
 else
     printf 'kirin9000c-balanced\n' > /etc/tuned/active_profile
-    printf 'kirin9000c-balanced\n' > /etc/tuned/ppd_base_profile
+    printf 'balanced\n' > /etc/tuned/ppd_base_profile
     printf 'auto\n' > /etc/tuned/profile_mode
 fi
 if command -v sysctl >/dev/null 2>&1 && [ -r /proc/sys/kernel/random/boot_id ]; then
@@ -90,6 +91,9 @@ fi
 %config(noreplace) /etc/dracut.conf.d/10-kylin-kernel.conf
 
 %changelog
+* Thu Dec 10 2026 kirin9000c-fedora-tuning contributors - 1.0.3-1
+- Fix tuned-ppd.service failing on boot with KeyError: 'kirin9000c-balanced': /etc/tuned/ppd_base_profile must contain the PPD profile name ("balanced"), not the TuneD profile name ("kirin9000c-balanced").
+
 * Thu Dec 10 2026 kirin9000c-fedora-tuning contributors - 1.0.2-1
 - Fix tuned-ppd.service failing on boot with "Duplicate profile mapping in '/etc/tuned/ppd.conf'": add kirin9000c-balanced profile (include=kirin9000c-performance) so PPD balanced/performance/power-saver map 1-to-1 injectively, and map [battery] balanced=balanced-battery.
 

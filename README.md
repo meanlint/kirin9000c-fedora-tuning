@@ -45,7 +45,7 @@
 
 ```bash
 sudo dnf install --nogpgcheck \
-  https://github.com/meanlint/kirin9000c-fedora-tuning/releases/download/v1.0.2/kirin9000c-fedora-tuning-1.0.2-1.noarch.rpm
+  https://github.com/meanlint/kirin9000c-fedora-tuning/releases/download/v1.0.3/kirin9000c-fedora-tuning-1.0.3-1.noarch.rpm
 ```
 
 也可先到 [Releases 页面](https://github.com/meanlint/kirin9000c-fedora-tuning/releases/latest) 手动下载 `.noarch.rpm`（附带 `SHA256SUMS` 校验文件），再本地安装：

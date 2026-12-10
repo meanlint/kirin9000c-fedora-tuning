@@ -79,7 +79,7 @@ if [ -z "$TARGET" ]; then
 else
     mkdir -p "${TARGET}/etc/tuned"
     printf 'kirin9000c-balanced\n' > "${TARGET}/etc/tuned/active_profile"
-    printf 'kirin9000c-balanced\n' > "${TARGET}/etc/tuned/ppd_base_profile"
+    printf 'balanced\n' > "${TARGET}/etc/tuned/ppd_base_profile"
     printf 'auto\n' > "${TARGET}/etc/tuned/profile_mode"
 fi
 
