@@ -26,7 +26,7 @@
 
 | 模块 | 配置文件 | 关键参数与作用 |
 | :--- | :--- | :--- |
-| **CPU 调频方案** | `config/tuned/profiles/kirin9000c-performance/tuned.conf`<br>`config/tuned/ppd.conf` | 恢复 3 簇 CPU 为 `governor=performance`（1.53 / 2.15 / 2.49 GHz），`balanced` 与 `performance` 均映射到该方案（**省电模式仍保留 `powersave`**），同时内联保留 ZRAM VM 参数 |
+| **CPU 调频方案** | `config/tuned/profiles/kirin9000c-performance/tuned.conf`<br>`config/tuned/profiles/kirin9000c-balanced/tuned.conf`<br>`config/tuned/ppd.conf` | 恢复 3 簇 CPU 为 `governor=performance`（1.53 / 2.15 / 2.49 GHz）；`balanced → kirin9000c-balanced`（继承 `kirin9000c-performance`）、`performance → kirin9000c-performance`、`power-saver → powersave`、`[battery] balanced → balanced-battery`，严格满足 `tuned-ppd` 一一映射要求，同时内联保留 ZRAM VM 参数 |
 | **ZRAM 压缩内存** | `config/systemd/zram-generator.conf` | `zram-size = ram`（按实际物理内存自动适配，不写死上限）、`compression-algorithm = zstd`、`swap-priority = 100`（优先于磁盘 Swap `-2`） |
 | **VM 虚拟内存** | `config/sysctl.d/99-zram-tuning.conf` | `vm.swappiness=100`（混合交换平衡值）、`vm.page-cluster=0`（关闭 32 KB 机械盘预读，按 4 KB 单页解压）、`vm.watermark_boost_factor=0`、`vm.watermark_scale_factor=125`（提前平滑后台回收） |
 | **initramfs 兼容** | `config/dracut.conf.d/10-kylin-kernel.conf` | 固化 `compress="gzip"` 与 `add_drivers+=" btrfs "`，兼容原厂 5.10 内核 |
@@ -43,7 +43,7 @@
 
 ```bash
 sudo dnf install --nogpgcheck \
-  https://github.com/meanlint/kirin9000c-fedora-tuning/releases/download/v1.0.1/kirin9000c-fedora-tuning-1.0.1-1.noarch.rpm
+  https://github.com/meanlint/kirin9000c-fedora-tuning/releases/download/v1.0.2/kirin9000c-fedora-tuning-1.0.2-1.noarch.rpm
 ```
 
 也可先到 [Releases 页面](https://github.com/meanlint/kirin9000c-fedora-tuning/releases/latest) 手动下载 `.noarch.rpm`（附带 `SHA256SUMS` 校验文件），再本地安装：

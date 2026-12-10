@@ -32,9 +32,11 @@ EOF
 done
 TARGET="${TARGET%/}"
 
-echo "[1/4] 安装 TuneD 麒麟 9000C 满血性能方案 (kirin9000c-performance)..."
+echo "[1/4] 安装 TuneD 麒麟 9000C 满血性能方案 (kirin9000c-performance / kirin9000c-balanced)..."
 install -Dm644 "$REPO_DIR/config/tuned/profiles/kirin9000c-performance/tuned.conf" \
     "${TARGET}/etc/tuned/profiles/kirin9000c-performance/tuned.conf"
+install -Dm644 "$REPO_DIR/config/tuned/profiles/kirin9000c-balanced/tuned.conf" \
+    "${TARGET}/etc/tuned/profiles/kirin9000c-balanced/tuned.conf"
 
 if [ -f "${TARGET}/etc/tuned/ppd.conf" ] && [ ! -f "${TARGET}/etc/tuned/ppd.conf.kirin9000c-bak" ]; then
     cp -a "${TARGET}/etc/tuned/ppd.conf" "${TARGET}/etc/tuned/ppd.conf.kirin9000c-bak"
@@ -65,7 +67,8 @@ echo "[4/4] 激活 TuneD 方案并应用 sysctl..."
 if [ -z "$TARGET" ]; then
     if command -v tuned-adm >/dev/null 2>&1; then
         systemctl enable --now tuned.service >/dev/null 2>&1 || true
-        tuned-adm profile kirin9000c-performance || true
+        tuned-adm profile kirin9000c-balanced || true
+        systemctl try-restart tuned-ppd.service >/dev/null 2>&1 || true
     fi
     if [ "$INSTALL_ZRAM" -eq 1 ] && command -v sysctl >/dev/null 2>&1; then
         sysctl --system >/dev/null 2>&1 || true
@@ -75,8 +78,8 @@ if [ -z "$TARGET" ]; then
     fi
 else
     mkdir -p "${TARGET}/etc/tuned"
-    printf 'kirin9000c-performance\n' > "${TARGET}/etc/tuned/active_profile"
-    printf 'kirin9000c-performance\n' > "${TARGET}/etc/tuned/ppd_base_profile"
+    printf 'kirin9000c-balanced\n' > "${TARGET}/etc/tuned/active_profile"
+    printf 'kirin9000c-balanced\n' > "${TARGET}/etc/tuned/ppd_base_profile"
     printf 'auto\n' > "${TARGET}/etc/tuned/profile_mode"
 fi
 

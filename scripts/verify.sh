@@ -20,15 +20,29 @@ if [ -f /etc/tuned/profiles/kirin9000c-performance/tuned.conf ]; then
 else
     fail "Missing /etc/tuned/profiles/kirin9000c-performance/tuned.conf"
 fi
+if [ -f /etc/tuned/profiles/kirin9000c-balanced/tuned.conf ]; then
+    pass "Found /etc/tuned/profiles/kirin9000c-balanced/tuned.conf"
+else
+    fail "Missing /etc/tuned/profiles/kirin9000c-balanced/tuned.conf"
+fi
 
 if command -v tuned-adm >/dev/null 2>&1; then
     ACTIVE="$(tuned-adm active 2>/dev/null | awk -F': ' '{print $2}' || true)"
-    if [ "$ACTIVE" = "kirin9000c-performance" ]; then
-        pass "TuneD active profile: kirin9000c-performance"
+    if [ "$ACTIVE" = "kirin9000c-balanced" ] || [ "$ACTIVE" = "kirin9000c-performance" ]; then
+        pass "TuneD active profile: ${ACTIVE}"
     elif [ -n "$ACTIVE" ]; then
-        warn "TuneD active profile is '${ACTIVE}' (expected kirin9000c-performance)"
+        warn "TuneD active profile is '${ACTIVE}' (expected kirin9000c-balanced or kirin9000c-performance)"
     else
         warn "Unable to query tuned-adm active (tuned.service may not be running)"
+    fi
+fi
+
+if command -v systemctl >/dev/null 2>&1 && systemctl list-unit-files tuned-ppd.service >/dev/null 2>&1; then
+    PPD_STATE="$(systemctl is-active tuned-ppd.service 2>/dev/null || true)"
+    if [ "$PPD_STATE" = "active" ]; then
+        pass "tuned-ppd.service is active"
+    elif [ -n "$PPD_STATE" ]; then
+        warn "tuned-ppd.service state is '${PPD_STATE}'"
     fi
 fi
 

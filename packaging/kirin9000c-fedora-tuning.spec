@@ -1,5 +1,5 @@
 Name:           kirin9000c-fedora-tuning
-Version:        1.0.1
+Version:        1.0.2
 Release:        1%{?dist}
 Summary:        Fedora performance, TuneD CPUFreq, ZRAM and dracut tuning for Huawei Kirin 9000C
 License:        MIT
@@ -32,6 +32,8 @@ running on Huawei Kirin 9000C desktop machines with the vendor 5.10 kernel:
 rm -rf %{buildroot}
 install -Dm644 config/tuned/profiles/kirin9000c-performance/tuned.conf \
     %{buildroot}/etc/tuned/profiles/kirin9000c-performance/tuned.conf
+install -Dm644 config/tuned/profiles/kirin9000c-balanced/tuned.conf \
+    %{buildroot}/etc/tuned/profiles/kirin9000c-balanced/tuned.conf
 install -Dm644 config/tuned/ppd.conf \
     %{buildroot}/usr/share/%{name}/ppd.conf
 install -Dm644 config/systemd/zram-generator.conf \
@@ -51,10 +53,11 @@ if [ -f /etc/tuned/ppd.conf ] && [ ! -f /etc/tuned/ppd.conf.kirin9000c-bak ]; th
 fi
 cp -f /usr/share/%{name}/ppd.conf /etc/tuned/ppd.conf
 if command -v tuned-adm >/dev/null 2>&1 && [ -r /proc/sys/kernel/random/boot_id ]; then
-    tuned-adm profile kirin9000c-performance >/dev/null 2>&1 || true
+    tuned-adm profile kirin9000c-balanced >/dev/null 2>&1 || true
+    systemctl try-restart tuned-ppd.service >/dev/null 2>&1 || true
 else
-    printf 'kirin9000c-performance\n' > /etc/tuned/active_profile
-    printf 'kirin9000c-performance\n' > /etc/tuned/ppd_base_profile
+    printf 'kirin9000c-balanced\n' > /etc/tuned/active_profile
+    printf 'kirin9000c-balanced\n' > /etc/tuned/ppd_base_profile
     printf 'auto\n' > /etc/tuned/profile_mode
 fi
 if command -v sysctl >/dev/null 2>&1 && [ -r /proc/sys/kernel/random/boot_id ]; then
@@ -68,6 +71,7 @@ if [ "$1" -eq 0 ]; then
     fi
     if command -v tuned-adm >/dev/null 2>&1 && [ -r /proc/sys/kernel/random/boot_id ]; then
         tuned-adm profile balanced >/dev/null 2>&1 || true
+        systemctl try-restart tuned-ppd.service >/dev/null 2>&1 || true
     elif [ -d /etc/tuned ]; then
         printf 'balanced\n' > /etc/tuned/active_profile
         printf 'balanced\n' > /etc/tuned/ppd_base_profile
@@ -80,11 +84,15 @@ fi
 /usr/bin/kirin9000c-tuning-verify
 /usr/share/%{name}/ppd.conf
 %config(noreplace) /etc/tuned/profiles/kirin9000c-performance/tuned.conf
+%config(noreplace) /etc/tuned/profiles/kirin9000c-balanced/tuned.conf
 %config(noreplace) /etc/systemd/zram-generator.conf
 %config(noreplace) /etc/sysctl.d/99-zram-tuning.conf
 %config(noreplace) /etc/dracut.conf.d/10-kylin-kernel.conf
 
 %changelog
+* Thu Dec 10 2026 kirin9000c-fedora-tuning contributors - 1.0.2-1
+- Fix tuned-ppd.service failing on boot with "Duplicate profile mapping in '/etc/tuned/ppd.conf'": add kirin9000c-balanced profile (include=kirin9000c-performance) so PPD balanced/performance/power-saver map 1-to-1 injectively, and map [battery] balanced=balanced-battery.
+
 * Wed Dec 09 2026 kirin9000c-fedora-tuning contributors - 1.0.1-1
 - Change zram-size from fixed cap min(ram, 8192) to dynamic zram-size = ram so ZRAM scales naturally across 8 GB / 16 GB / 32 GB+ systems.
 - Make noarch RPM installation the recommended installation method in README.

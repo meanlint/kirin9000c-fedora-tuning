@@ -22,7 +22,9 @@ echo "[1/3] 恢复 TuneD 默认配置并移除 kirin9000c-performance 方案..."
 if [ -f "${TARGET}/etc/tuned/ppd.conf.kirin9000c-bak" ]; then
     mv -f "${TARGET}/etc/tuned/ppd.conf.kirin9000c-bak" "${TARGET}/etc/tuned/ppd.conf"
 fi
-rm -rf "${TARGET}/etc/tuned/profiles/kirin9000c-performance"
+rm -rf \
+    "${TARGET}/etc/tuned/profiles/kirin9000c-performance" \
+    "${TARGET}/etc/tuned/profiles/kirin9000c-balanced"
 
 echo "[2/3] 移除 ZRAM、VM sysctl、dracut 配置与自检脚本..."
 rm -f \
