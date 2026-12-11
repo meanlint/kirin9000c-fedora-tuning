@@ -1,6 +1,19 @@
 # kirin9000c-fedora-tuning
 
-适用于 **华为麒麟 9000C（12 核 `aarch64` + 原厂 `5.10.97-33-9000c` 内核）** 上运行 **Fedora Linux** 的开源性能与系统调优配置包（MIT License，零闭源二进制）。
+适用于 **华为麒麟 9000C（12 核 `aarch64` + 原厂 `5.10.97-33-9000c` 内核）** 上运行 **Fedora Linux** 的开源 **TuneD CPU 调频方案包**（MIT License，纯文本配置，零闭源二进制）。
+
+> **台式机用户重要提示（擎云 W515x / W585x 等无电池机型）**：
+> 麒麟 9000C 原厂 5.10 内核已默认编译 `CONFIG_CPU_FREQ_DEFAULT_GOV_PERFORMANCE=y`，且待机降功耗由内核底层的 `cpuidle`（`WFI` / `cluster-sleep`）独立负责，**并不依赖 `tuned`**。
+> 如果你是**台式机用户**、不需要 KDE/GNOME 的“省电 / 平衡 / 性能”电源模式滑块，**更好的选择是直接停用或卸载 Fedora 自带的 `tuned` / `tuned-ppd`**——这样既能保持原厂内核默认的满血频率，又能省下约 67 MB 的 Python 守护进程常驻内存，系统更干净：
+> ```bash
+> # 方案 A：彻底屏蔽服务（推荐，跨版本 dnf 升级也不会自动拉起）
+> sudo systemctl mask --now tuned tuned-ppd
+>
+> # 方案 B：直接卸载，并在 /etc/dnf/dnf.conf 中排除，防止大版本升级重新拉回
+> sudo dnf remove tuned tuned-ppd
+> # 并在 /etc/dnf/dnf.conf 的 [main] 下追加：excludepkgs=tuned,tuned-ppd
+> ```
+> **本仓库主要面向希望保留 `tuned` / `tuned-ppd` 的用户**——例如 **麒麟 9000C 笔记本（如华为擎云 L420x）** 需要插电满频 + 离电省电自动切换，或希望保留桌面电源模式滑块的场景。
 
 > **麒麟 9000C 开源 Linux 配套生态**：
 > - GPU 原生 Wayland / GLVND / Mesa GBM / Flatpak 硬件加速：[maleoon910-wayland-compat](https://github.com/meanlint/maleoon910-wayland-compat)
@@ -8,32 +21,28 @@
 
 ---
 
-## 为什么需要这个调优包？
+## 为什么需要这个 TuneD 调频方案？
 
-在麒麟 9000C 上直接安装 Fedora（KDE Plasma 6 Wayland）后，即便 GPU 硬件加速已开启，日常使用仍常感觉比原厂银河麒麟卡顿，主要源于三个底层差异：
+在麒麟 9000C 原厂 5.10 内核上安装 Fedora（KDE Plasma 6 / GNOME）后，如果保留系统默认的 `tuned` / `tuned-ppd`：
 
-1. **Fedora 默认 `tuned`（`balanced`）将 CPU 强行降频至 418 MHz**
-   - 麒麟 9000C 原厂内核编译了 `CONFIG_CPU_FREQ_DEFAULT_GOV_PERFORMANCE=y`，在原厂银河麒麟中由华为 `perfgenius_server` 将 3 个 CPU 簇（小核 1.53 GHz / 中核 2.15 GHz / 大核 2.49 GHz）维持在 `performance` 满频。
-   - Fedora 默认启用的 `tuned`（`balanced` 方案）会在开机后把 3 个簇全部切到 `schedutil`（最低跌到 **418 MHz**），而 Fedora 上没有华为 `perfgenius` 的界面提频守护进程，导致 KWin 合成器频繁出现数十毫秒级掉帧（日志直接报 `scheduled expiry is in the past (-83ms), your system is too slow`）。
-   - 直接切换 Fedora 内置的 `throughput-performance` 方案又会把 `vm.swappiness` 改成 `10`，反而破坏 ZRAM 内存压缩效果。
-2. **原厂 5.10 内核未编译 `CONFIG_ZSWAP`，内存吃紧时纯磁盘 Swap 卡顿明显**
-   - 原厂内核 `5.10.97-33-9000c` 未启用 `CONFIG_ZSWAP`，但内置了完整的 `CONFIG_ZRAM=y` 与 `CONFIG_CRYPTO_ZSTD=y`。
-   - 配置按物理内存动态自适应的 **`zram-size = ram`**（不设硬上限，按需分配内存、不浪费空闲内存）、高优先级（`prio=100`）的 `zstd` ZRAM 交换盘，再配合 `vm.page-cluster=0` 等针对闪存+ZRAM 混合模式调优的内核参数，可显著扩展流畅可用内存并大幅减少闪存写入。
-3. **原厂 5.10 内核未启用 `CONFIG_RD_ZSTD`，默认 `dracut` 重建 initramfs 会导致无法开机**
-   - Fedora 默认用 `zstd` 压缩 initramfs，但在该 5.10 内核上只有 `CONFIG_RD_GZIP=y`；固化 `compress="gzip"` 可确保以后安装 Plymouth 主题或触发 `dracut` 重建时始终生成可正常引导的镜像。
+1. **Fedora 默认 `tuned`（`balanced`）会把 3 簇 CPU 强行降频到 418 MHz**
+   - 原厂内核默认使用 `governor=performance`（小核 1.53 GHz / 中核 2.15 GHz / 大核 2.49 GHz）。
+   - Fedora 默认启用的 `tuned` `balanced` 方案会在开机后把 3 簇 CPU 全部切到 `schedutil`（最低跌到 **418 MHz**，而 `cpufreq_hv` 调频切换延迟标称达 `2 ms`），且 Fedora 上没有原厂银河麒麟的 `perfgenius` 提频守护进程，导致 KWin 合成器频繁掉帧（日志直接报 `scheduled expiry is in the past (-83ms), your system is too slow`）。
+2. **直接切 Fedora 内置的 `throughput-performance` 方案会篡改系统 VM 参数**
+   - 内置 `throughput-performance` 会把 `vm.swappiness` 改成 `10` 等服务器参数，干扰用户自己的 ZRAM / 内存配置。
+3. **本方案只做一件事、不做多余侵入**
+   - 自 `v2.0.0` 起，本项目**只负责 TuneD CPU 调频策略**，不再修改 ZRAM、VM `sysctl` 或 `dracut` initramfs 打包配置——这些系统级配置完全交由用户按自身硬件与需求自行决定。
 
 ---
 
-## 优化项一览
+## 包含内容
 
-| 模块 | 配置文件 | 关键参数与作用 |
-| :--- | :--- | :--- |
-| **CPU 调频方案** | `config/tuned/profiles/kirin9000c-performance/tuned.conf`<br>`config/tuned/profiles/kirin9000c-balanced/tuned.conf`<br>`config/tuned/ppd.conf` | 恢复 3 簇 CPU 为 `governor=performance`（1.53 / 2.15 / 2.49 GHz）；`balanced → kirin9000c-balanced`（继承 `kirin9000c-performance`）、`performance → kirin9000c-performance`、`power-saver → powersave`、`[battery] balanced → balanced-battery`，严格满足 `tuned-ppd` 一一映射要求，同时内联保留 ZRAM VM 参数 |
-| **ZRAM 压缩内存** | `config/systemd/zram-generator.conf` | `zram-size = ram`（按实际物理内存自动适配，不写死上限）、`compression-algorithm = zstd`、`swap-priority = 100`（优先于磁盘 Swap `-2`） |
-| **VM 虚拟内存** | `config/sysctl.d/99-zram-tuning.conf` | `vm.swappiness=100`（混合交换平衡值）、`vm.page-cluster=0`（关闭 32 KB 机械盘预读，按 4 KB 单页解压）、`vm.watermark_boost_factor=0`、`vm.watermark_scale_factor=125`（提前平滑后台回收） |
-| **initramfs 兼容** | `config/dracut.conf.d/10-kylin-kernel.conf` | 固化 `compress="gzip"` 与 `add_drivers+=" btrfs "`，兼容原厂 5.10 内核 |
-
-> **功耗与散热说明**：本方案面向 **台式机 / 插电使用场景**（如擎云 W515x / W585x），3 簇 CPU 锁定 `performance` 策略与原厂银河麒麟默认行为一致；如果你使用的是笔记本并希望省电，可在 KDE 电源管理中手动切换为 **省电（Power Saver）** 模式（已保留映射至 `powersave`）。
+| 文件 | 作用 |
+| :--- | :--- |
+| `config/tuned/profiles/kirin9000c-performance/tuned.conf` | 仅将 CPUFreq governor 设为 `performance`（1.53 / 2.15 / 2.49 GHz），不触碰任何 `sysctl` / ZRAM 参数 |
+| `config/tuned/profiles/kirin9000c-balanced/tuned.conf` | 继承 `kirin9000c-performance`，满足 `tuned-ppd` 一一映射要求，使插电默认“平衡”模式即享满频 |
+| `config/tuned/ppd.conf` | 映射 `balanced → kirin9000c-balanced`、`performance → kirin9000c-performance`、`power-saver → powersave`、笔记本离电 `[battery] balanced → balanced-battery` |
+| `scripts/verify.sh`（`/usr/bin/kirin9000c-tuning-verify`） | 只读自检脚本，检查 TuneD 激活方案、`tuned-ppd` 状态与三簇 CPU 当前频率/governor |
 
 ---
 
@@ -41,11 +50,11 @@
 
 ### 方式一：直接安装 Release 预打包 `noarch` RPM（推荐）
 
-本包为纯配置与校验脚本的通用 `noarch` RPM（无任何二进制编译或本机探测逻辑，适用于 Fedora 41+），可直接从 [GitHub Releases](https://github.com/meanlint/kirin9000c-fedora-tuning/releases/latest) 一键安装，自动拉齐 `tuned`、`zram-generator`、`zram-generator-defaults` 依赖，并支持 `rpm -V` 校验与 `dnf remove` 无残留回滚：
+本包为纯配置与校验脚本的通用 `noarch` RPM（适用于 Fedora 41+），可从 [GitHub Releases](https://github.com/meanlint/kirin9000c-fedora-tuning/releases/latest) 直接安装，并支持 `rpm -V` 校验与 `dnf remove` 无残留回滚：
 
 ```bash
 sudo dnf install --nogpgcheck \
-  https://github.com/meanlint/kirin9000c-fedora-tuning/releases/download/v1.0.3/kirin9000c-fedora-tuning-1.0.3-1.noarch.rpm
+  https://github.com/meanlint/kirin9000c-fedora-tuning/releases/download/v2.0.0/kirin9000c-fedora-tuning-2.0.0-1.noarch.rpm
 ```
 
 也可先到 [Releases 页面](https://github.com/meanlint/kirin9000c-fedora-tuning/releases/latest) 手动下载 `.noarch.rpm`（附带 `SHA256SUMS` 校验文件），再本地安装：
@@ -56,8 +65,6 @@ sudo dnf install --nogpgcheck ./kirin9000c-fedora-tuning-*.noarch.rpm
 
 ### 方式二：从源码本地构建 RPM
 
-如需自行审查或定制参数后打包：
-
 ```bash
 git clone https://github.com/meanlint/kirin9000c-fedora-tuning.git
 cd kirin9000c-fedora-tuning
@@ -66,23 +73,22 @@ sudo dnf install rpm-build
 sudo dnf install --nogpgcheck ./dist/kirin9000c-fedora-tuning-*.noarch.rpm
 ```
 
-### 方式三：脚本安装（支持跨分区安装或按需跳过模块）
+### 方式三：脚本安装（支持跨分区安装）
 
 ```bash
-sudo dnf install tuned tuned-ppd zram-generator zram-generator-defaults
+sudo dnf install tuned tuned-ppd
 sudo ./scripts/install.sh
 ```
 - 跨分区安装（例如从原厂麒麟挂载 Fedora 分区到 `/mnt`）：
   ```bash
   sudo ./scripts/install.sh --target /mnt
   ```
-- 如需按需跳过某项，支持 `--no-zram` 或 `--no-dracut`。
 
 ---
 
 ## 验证与卸载
 
-重启进入 Fedora 后，运行内置只读自检命令：
+安装后运行内置只读自检命令：
 ```bash
 kirin9000c-tuning-verify
 ```
@@ -90,13 +96,11 @@ kirin9000c-tuning-verify
 ```bash
 tuned-adm active
 cat /sys/devices/system/cpu/cpufreq/policy*/scaling_governor
-zramctl
-swapon --show
 ```
 
 如需完整回滚至 Fedora 默认配置：
-- 脚本安装：`sudo ./scripts/uninstall.sh`
 - RPM 安装：`sudo dnf remove kirin9000c-fedora-tuning`
+- 脚本安装：`sudo ./scripts/uninstall.sh`
 
 ---
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Uninstall Kirin 9000C Fedora performance tuning and restore default balanced TuneD profile.
+# Uninstall Kirin 9000C Fedora TuneD CPUFreq profiles and restore default balanced profile.
 # MIT License — kirin9000c-fedora-tuning
 set -euo pipefail
 
@@ -18,28 +18,20 @@ while [ $# -gt 0 ]; do
 done
 TARGET="${TARGET%/}"
 
-echo "[1/3] 恢复 TuneD 默认配置并移除 kirin9000c-performance 方案..."
+echo "[1/2] 恢复 TuneD 默认配置并移除 kirin9000c 调频方案与自检脚本..."
 if [ -f "${TARGET}/etc/tuned/ppd.conf.kirin9000c-bak" ]; then
     mv -f "${TARGET}/etc/tuned/ppd.conf.kirin9000c-bak" "${TARGET}/etc/tuned/ppd.conf"
 fi
 rm -rf \
     "${TARGET}/etc/tuned/profiles/kirin9000c-performance" \
     "${TARGET}/etc/tuned/profiles/kirin9000c-balanced"
+rm -f "${TARGET}/usr/bin/kirin9000c-tuning-verify"
 
-echo "[2/3] 移除 ZRAM、VM sysctl、dracut 配置与自检脚本..."
-rm -f \
-    "${TARGET}/etc/systemd/zram-generator.conf" \
-    "${TARGET}/etc/sysctl.d/99-zram-tuning.conf" \
-    "${TARGET}/etc/dracut.conf.d/10-kylin-kernel.conf" \
-    "${TARGET}/usr/bin/kirin9000c-tuning-verify"
-
-echo "[3/3] 切换回默认 balanced 方案..."
+echo "[2/2] 切换回默认 balanced 方案..."
 if [ -z "$TARGET" ]; then
     if command -v tuned-adm >/dev/null 2>&1; then
         tuned-adm profile balanced 2>/dev/null || true
-    fi
-    if command -v sysctl >/dev/null 2>&1; then
-        sysctl --system >/dev/null 2>&1 || true
+        systemctl try-restart tuned-ppd.service >/dev/null 2>&1 || true
     fi
 else
     if [ -d "${TARGET}/etc/tuned" ]; then
@@ -48,4 +40,4 @@ else
     fi
 fi
 
-echo "卸载完成！请重启以完全恢复系统默认状态。"
+echo "卸载完成！"

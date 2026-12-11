@@ -1,26 +1,27 @@
 Name:           kirin9000c-fedora-tuning
-Version:        1.0.3
+Version:        2.0.0
 Release:        1%{?dist}
-Summary:        Fedora performance, TuneD CPUFreq, ZRAM and dracut tuning for Huawei Kirin 9000C
+Summary:        TuneD CPUFreq profiles for Huawei Kirin 9000C on Fedora Linux
 License:        MIT
 BuildArch:      noarch
 Source0:        kirin9000c-fedora-tuning-%{version}.tar.gz
 
 Requires:       tuned
-Requires:       zram-generator
-Requires:       zram-generator-defaults
 
 %description
-Open-source performance and system tuning package for Fedora Linux (aarch64)
-running on Huawei Kirin 9000C desktop machines with the vendor 5.10 kernel:
-- Custom TuneD profile (kirin9000c-performance) restoring full-clock
-  performance CPUFreq governor (1.53 / 2.15 / 2.49 GHz) across all 3 CPU
-  clusters to eliminate Fedora's default schedutil (418 MHz) desktop stutter.
-- Dynamic ZRAM (zram-size = ram, zstd, priority 100) and VM sysctl
-  parameters for hybrid ZRAM + flash fallback swap systems (compensating for
-  missing CONFIG_ZSWAP in the vendor 5.10 kernel).
-- Dracut gzip compression rule preventing unbootable zstd initramfs images
-  on vendor 5.10 kernels without CONFIG_RD_ZSTD.
+Open-source TuneD CPUFreq profile package for Fedora Linux (aarch64)
+running on Huawei Kirin 9000C systems with the vendor 5.10 kernel:
+- Provides kirin9000c-performance and kirin9000c-balanced TuneD profiles
+  plus tuned-ppd mapping to restore the vendor kernel's full-clock
+  performance CPUFreq governor (1.53 / 2.15 / 2.49 GHz) on AC power
+  while preserving KDE/GNOME power-saver and laptop battery switching.
+- Does not touch ZRAM, VM sysctl, or dracut initramfs configuration,
+  leaving those choices entirely to the user.
+
+Note: On battery-less Kirin 9000C desktops (e.g. Qingyun W515x/W585x),
+simply disabling or removing tuned/tuned-ppd is usually preferable
+because the vendor 5.10 kernel already defaults to governor=performance
+with native cpuidle C-states.
 
 %prep
 %setup -q -n kirin9000c-fedora-tuning-%{version}
@@ -36,12 +37,6 @@ install -Dm644 config/tuned/profiles/kirin9000c-balanced/tuned.conf \
     %{buildroot}/etc/tuned/profiles/kirin9000c-balanced/tuned.conf
 install -Dm644 config/tuned/ppd.conf \
     %{buildroot}/usr/share/%{name}/ppd.conf
-install -Dm644 config/systemd/zram-generator.conf \
-    %{buildroot}/etc/systemd/zram-generator.conf
-install -Dm644 config/sysctl.d/99-zram-tuning.conf \
-    %{buildroot}/etc/sysctl.d/99-zram-tuning.conf
-install -Dm644 config/dracut.conf.d/10-kylin-kernel.conf \
-    %{buildroot}/etc/dracut.conf.d/10-kylin-kernel.conf
 install -Dm755 scripts/verify.sh \
     %{buildroot}/usr/bin/kirin9000c-tuning-verify
 install -Dm644 README.md %{buildroot}/usr/share/doc/%{name}/README.md
@@ -60,9 +55,6 @@ else
     printf 'kirin9000c-balanced\n' > /etc/tuned/active_profile
     printf 'balanced\n' > /etc/tuned/ppd_base_profile
     printf 'auto\n' > /etc/tuned/profile_mode
-fi
-if command -v sysctl >/dev/null 2>&1 && [ -r /proc/sys/kernel/random/boot_id ]; then
-    sysctl --system >/dev/null 2>&1 || true
 fi
 
 %preun
@@ -86,11 +78,13 @@ fi
 /usr/share/%{name}/ppd.conf
 %config(noreplace) /etc/tuned/profiles/kirin9000c-performance/tuned.conf
 %config(noreplace) /etc/tuned/profiles/kirin9000c-balanced/tuned.conf
-%config(noreplace) /etc/systemd/zram-generator.conf
-%config(noreplace) /etc/sysctl.d/99-zram-tuning.conf
-%config(noreplace) /etc/dracut.conf.d/10-kylin-kernel.conf
 
 %changelog
+* Fri Dec 11 2026 kirin9000c-fedora-tuning contributors - 2.0.0-1
+- Focus the package strictly on TuneD CPUFreq profiles (kirin9000c-balanced / kirin9000c-performance) and tuned-ppd mapping.
+- Remove ZRAM, VM sysctl, and dracut initramfs configurations so users retain full control over memory and initramfs settings; remove unused x86/sysctl overrides from kirin9000c-performance/tuned.conf.
+- Document that battery-less desktop users can alternatively disable or remove tuned/tuned-ppd to rely on the vendor kernel's native performance governor + cpuidle.
+
 * Thu Dec 10 2026 kirin9000c-fedora-tuning contributors - 1.0.3-1
 - Fix tuned-ppd.service failing on boot with KeyError: 'kirin9000c-balanced': /etc/tuned/ppd_base_profile must contain the PPD profile name ("balanced"), not the TuneD profile name ("kirin9000c-balanced").
 
